@@ -190,11 +190,11 @@ $env:BIDR_INFERENCE_DEVICE="gpu:0"  # require GPU 0; fail clearly if unavailable
 $env:BIDR_INFERENCE_DEVICE="cpu"    # force CPU inference
 ```
 
-On Windows, BIDR starts PaddleOCR in a private worker process. This is required
-because the pinned Paddle and PyTorch wheels contain different cuDNN builds
-whose same-named DLLs cannot safely share one process. OCR, GLiNER, and the
-YOLOS signature detector use the selected GPU. YuNet face detection remains on
-CPU with the current OpenCV wheel.
+On Windows, BIDR starts PaddleOCR in a private worker process for both CPU
+and GPU installations. This isolates conflicting native runtimes, including
+OpenMP/MKL on CPU and cuDNN on GPU. OCR, GLiNER, and the YOLOS signature
+detector use the selected GPU. YuNet face detection uses the CPU with the
+current OpenCV wheel.
 
 Run the full synthetic model check when required:
 

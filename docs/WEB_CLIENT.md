@@ -96,6 +96,26 @@ server performs export.
 
 ---
 
+## Launch from a Prepared Checkout
+
+Install the Python project with the `all` and `web-api` extras and install the
+models separately with `bidr-models install`. Build the web client once with
+`npm --prefix web ci` and `npm --prefix web run build`. The optional
+`npm --prefix web run build:vite` command produces a compatible build.
+
+From the repository root, start the review workspace with:
+
+```powershell
+python -m bidr_sanitizer.api.local
+```
+
+The launcher serves the built client and API on one loopback origin and opens
+your browser. A fresh launch token is supplied to the page in memory. Node.js
+is needed for building the client. The running app uses Python and the static
+build. Use `--no-browser` to print the URL, or `--web-dist` to select a different
+build directory. Press `Ctrl+C` in the launcher terminal to stop it and clean up
+the session workspaces.
+
 ## Local Development
 
 Install the Python API and web dependencies:
@@ -194,10 +214,9 @@ python -m pytest -v
 
 ## Desktop and Hosted Follow-up
 
-The next desktop slice will serve the static build and runtime bootstrap from
-the same loopback origin, start the API on an operating-system-selected port,
-inject a fresh launch token, restrict webview navigation, and own process and
-temporary-workspace cleanup.
+A future desktop shell can package the static build and Python runtime and
+restrict navigation in an embedded webview. The checkout launcher uses the
+system browser and serves the client on an operating-system-selected port.
 
 The current token boundary is not hosted user authentication. Deploying this
 client as a multi-user web service still requires authentication,
