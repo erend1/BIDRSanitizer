@@ -1,5 +1,6 @@
 export const detectionTypes = [
   "tckn",
+  "student_id",
   "phone",
   "email",
   "person",

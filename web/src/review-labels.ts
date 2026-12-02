@@ -6,6 +6,7 @@ import type {
 
 export const detectionLabels: Record<DetectionType, string> = {
   tckn: "Identity number",
+  student_id: "Student identifier",
   phone: "Phone number",
   email: "Email address",
   person: "Person name",

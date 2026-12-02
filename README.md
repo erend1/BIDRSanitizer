@@ -28,6 +28,7 @@ DOC and DOCX conversion currently requires Microsoft Word on Windows.
 The current sanitization pipeline supports:
 
 - Turkish Republic identification numbers (TCKN)
+- student identifiers with Turkish labels
 - Turkish telephone numbers
 - e-mail addresses
 - person names

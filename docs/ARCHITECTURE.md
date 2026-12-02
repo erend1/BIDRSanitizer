@@ -156,6 +156,7 @@ Current categories:
 
 ```text
 TCKN
+STUDENT_ID
 PHONE
 EMAIL
 PERSON
@@ -264,6 +265,14 @@ Kimlik Numarası
 ```
 
 This intentionally favors recall.
+
+### Labelled student identifiers
+
+The structured recognizer looks for a student identifier following Turkish
+labels such as `Öğrenci No` and `Öğrenci Numarası`. The label can be on the
+same line or immediately before the value in the OCR stream. The rule returns
+the identifier's character span so the existing OCR mapping can use the source
+page's coordinates.
 
 ### Turkish telephone numbers
 

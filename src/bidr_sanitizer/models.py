@@ -6,6 +6,7 @@ from enum import Enum
 
 class DetectionType(str, Enum):
     TCKN = "tckn"
+    STUDENT_ID = "student_id"
     PHONE = "phone"
     EMAIL = "email"
     PERSON = "person"

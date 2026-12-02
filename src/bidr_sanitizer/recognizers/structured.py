@@ -135,6 +135,39 @@ def recognize_tckn(text: str) -> list[TextDetection]:
 
 
 # ---------------------------------------------------------------------------
+# Labelled student identifiers
+# ---------------------------------------------------------------------------
+
+STUDENT_ID_PATTERN = re.compile(
+    r"""
+    \b[öo][ğg]renci[ \t]+(?:no\.?|numaras[ıi])(?!\w)
+    [ \t]*(?:[:：][ \t]*)?(?:\r?\n[ \t]*)?
+    (?P<identifier>[A-Z0-9]+(?:[ \t]*[-/][ \t]*[A-Z0-9]+|[ \t]+[0-9]+)*)
+    (?![\w/-])
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def recognize_student_ids(text: str) -> list[TextDetection]:
+    detections: list[TextDetection] = []
+    for match in STUDENT_ID_PATTERN.finditer(text):
+        if not any(character.isdigit() for character in match.group("identifier")):
+            continue
+
+        start, end = match.span("identifier")
+        detections.append(
+            TextDetection(
+                detection_type=DetectionType.STUDENT_ID,
+                span=TextSpan(start=start, end=end),
+                confidence=1.0,
+            )
+        )
+
+    return detections
+
+
+# ---------------------------------------------------------------------------
 # Turkish phone numbers
 # ---------------------------------------------------------------------------
 
@@ -277,6 +310,7 @@ def recognize_structured_pii(text: str) -> list[TextDetection]:
     """
     detections = [
         *recognize_tckn(text),
+        *recognize_student_ids(text),
         *recognize_phone_numbers(text),
         *recognize_emails(text),
     ]

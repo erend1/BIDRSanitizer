@@ -10,6 +10,7 @@ from bidr_sanitizer.ocr.models import OCRTextItem
 from bidr_sanitizer.recognizers.structured import (
     recognize_structured_pii,
 )
+from bidr_sanitizer.text_detection import detect_text_pii_from_ocr_items
 
 
 def test_phone_detection_maps_back_to_ocr_box():
@@ -97,3 +98,16 @@ def test_detection_can_span_multiple_ocr_regions():
         detections[0].detection_type
         == DetectionType.TCKN
     )
+
+
+def test_student_identifier_maps_to_its_value_box_on_a_separate_ocr_line():
+    value_box = BoundingBox(45, 43, 195, 68)
+    items = [
+        OCRTextItem(text="Öğrenci No", bbox=BoundingBox(43, 19, 127, 41), confidence=0.98),
+        OCRTextItem(text="SYN-2048-001", bbox=value_box, confidence=0.96),
+    ]
+
+    (detection,) = detect_text_pii_from_ocr_items(items)
+
+    assert detection.detection_type == DetectionType.STUDENT_ID
+    assert detection.bbox == value_box
