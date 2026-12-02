@@ -207,6 +207,43 @@ Re-run `scripts\install_gpu_runtime.ps1` after any command that reinstalls the
 `all` dependency extra, because that extra intentionally restores the portable
 CPU packages used by CI and non-NVIDIA systems.
 
+### Ubuntu NVIDIA GPU Validation
+
+A hardware check on Ubuntu 24.04 WSL2 (`x86_64`, Python 3.12.3) confirmed that
+the GeForce MX450 was visible and could allocate, write, and read GPU memory
+through the CUDA driver. The host used NVIDIA driver `596.36`.
+
+The pinned Linux framework wheels have conflicting cuDNN dependencies:
+
+| Framework wheel | CUDA build | Required cuDNN |
+| --- | --- | --- |
+| PaddlePaddle GPU `3.2.2` | `12.6` | `nvidia-cudnn-cu12==9.5.1.17` |
+| PaddlePaddle GPU `3.2.2` | `12.9` | `nvidia-cudnn-cu12==9.9.0.52` |
+| PyTorch `2.13.0` | `12.6` | `nvidia-cudnn-cu12==9.10.2.21` |
+| PyTorch `2.13.0` | `13.0` | `nvidia-cudnn-cu13==9.20.0.48` |
+
+The CUDA 12 pins are mutually exclusive in one environment. The CUDA 12 and
+CUDA 13 cuDNN wheels also share eight library paths, including
+`nvidia/cudnn/lib/libcudnn.so.9`. Installing both into one environment can
+overwrite shared files. See the [Paddle CUDA 12.6](https://www.paddlepaddle.org.cn/packages/stable/cu126/paddlepaddle-gpu/)
+and [CUDA 12.9](https://www.paddlepaddle.org.cn/packages/stable/cu129/paddlepaddle-gpu/)
+wheel indexes, the [PyTorch CUDA 12.6](https://download.pytorch.org/whl/cu126/torch/)
+and [CUDA 13.0](https://download.pytorch.org/whl/cu130/torch/) wheel indexes, and
+the NVIDIA [cuDNN for CUDA 12](https://pypi.org/project/nvidia-cudnn-cu12/9.5.1.17/)
+and [cuDNN for CUDA 13](https://pypi.org/project/nvidia-cudnn-cu13/9.20.0.48/) packages.
+
+The next integration step is to give the Paddle OCR worker its own Python
+environment and verify the combined pipeline against both runtimes. The release
+check on a configured Linux environment is:
+
+```bash
+bidr-models doctor --device gpu:0 --smoke
+```
+
+It must report a GPU for both frameworks and confirm that the synthetic export
+covers the known pixels. WSL2 driver validation and native Linux inference
+validation are separate milestones.
+
 ---
 
 ## 7. Install Local Models
