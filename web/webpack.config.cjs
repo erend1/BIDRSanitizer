@@ -77,6 +77,12 @@ module.exports = (_environment, arguments_) => {
       port: 4173,
       allowedHosts: ["127.0.0.1", "localhost"],
       historyApiFallback: false,
+      headers: (request) => {
+        const pathname = request.url?.split("?")[0];
+        return pathname === "/" || pathname === "/index.html"
+          ? { "Content-Security-Policy": "frame-ancestors 'none'" }
+          : {};
+      },
       hot: true,
       liveReload: true,
       proxy: [
