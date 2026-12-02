@@ -1,8 +1,10 @@
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 from bidr_sanitizer.models import BoundingBox
+from bidr_sanitizer.ocr import paddle_adapter
 from bidr_sanitizer.ocr.paddle_adapter import (
     PaddleOCRAdapter,
     _install_offline_modelscope_stub,
@@ -96,6 +98,11 @@ def test_offline_modelscope_stub_blocks_remote_download(monkeypatch):
     stub = sys.modules["modelscope"]
     with pytest.raises(RuntimeError, match="local models"):
         stub.snapshot_download("remote/model")
+
+
+def test_windows_cpu_requires_paddle_worker_isolation(monkeypatch):
+    monkeypatch.setattr(paddle_adapter, "os", SimpleNamespace(name="nt"))
+    assert paddle_adapter._requires_windows_process_isolation()
 
 
 def test_worker_resources_are_closed_once():

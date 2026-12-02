@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from importlib import metadata
 import multiprocessing
 import os
 from pathlib import Path
@@ -47,7 +46,7 @@ def _install_offline_modelscope_stub() -> None:
 
 
 def _build_paddle_ocr(device: str | None):
-    """Initialize Paddle only inside the process that owns its CUDA DLLs."""
+    """Initialize Paddle only inside the process that owns its native DLLs."""
 
     os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
     configure_paddle_environment()
@@ -57,7 +56,7 @@ def _build_paddle_ocr(device: str | None):
     if _requires_windows_process_isolation():
         # PaddleX imports ModelScope even when every model path is local and
         # remote source checks are disabled. ModelScope imports PyTorch, whose
-        # bundled cuDNN DLLs conflict with Paddle's on Windows. The stub keeps
+        # native DLLs conflict with Paddle's on Windows. The stub keeps
         # the worker offline and prevents that unused import path.
         _install_offline_modelscope_stub()
 
@@ -79,18 +78,11 @@ def _build_paddle_ocr(device: str | None):
     return ocr, resolved_device
 
 
-def _paddle_gpu_distribution_is_installed() -> bool:
-    try:
-        metadata.version("paddlepaddle-gpu")
-    except metadata.PackageNotFoundError:
-        return False
-    return True
-
-
 def _requires_windows_process_isolation() -> bool:
-    """Keep Paddle and PyTorch CUDA DLLs out of the same Windows process."""
+    """Keep Paddle and PyTorch native DLLs in separate Windows processes."""
 
-    return os.name == "nt" and _paddle_gpu_distribution_is_installed()
+    # The Windows CPU wheels also conflict when Paddle loads before PyTorch.
+    return os.name == "nt"
 
 
 def _paddle_worker(connection, device: str | None) -> None:
