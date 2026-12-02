@@ -326,19 +326,24 @@ downloading and explains how to select an ASCII-safe custom path.
 After installing the models:
 
 ```powershell
-python scripts\check_gpu_runtime.py --device auto
+bidr-models doctor
 ```
 
-A successful installation should show PaddleOCR model creation from the
-configured external model directory, report the selected PaddleOCR and PyTorch
-devices, and end with:
+The setup doctor checks required model files and sizes and reports the actual
+PaddleOCR and PyTorch devices. It uses `BIDR_INFERENCE_DEVICE` or `auto` by
+default. Run `bidr-models check` for complete model hash verification.
 
-```text
-Inference runtime check passed.
+Add `--smoke` to sanitize a generated synthetic image and check the output
+pixels. Use an explicit GPU selection to require GPU inference:
+
+```powershell
+bidr-models doctor --device cpu --smoke
+bidr-models doctor --device gpu:0 --smoke
 ```
 
-No model should be downloaded during this command when the local
-installation is complete.
+Both commands use installed local models. The smoke check removes its temporary
+files and reports whether the synthetic pixels were covered. For a diagnostic
+using your own test image, see `scripts/check_gpu_runtime.py --help`.
 
 ---
 

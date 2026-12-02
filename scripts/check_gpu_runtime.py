@@ -34,25 +34,9 @@ def main() -> int:
     args = build_parser().parse_args()
     os.environ["BIDR_INFERENCE_DEVICE"] = args.device
 
-    from bidr_sanitizer.inference_device import resolve_torch_device
-    from bidr_sanitizer.ocr.paddle_adapter import PaddleOCRAdapter
+    from bidr_sanitizer.runtime_check import check_inference_runtime
 
-    with PaddleOCRAdapter() as ocr:
-        import torch
-
-        torch_device = resolve_torch_device(torch)
-        probe = torch.ones(1, device=torch_device) + 1
-        if float(probe.item()) != 2.0:
-            raise RuntimeError("PyTorch device calculation returned a bad result.")
-
-        print(f"PaddleOCR device: {ocr.device}")
-        print(f"PyTorch device: {torch_device}")
-        if torch_device.startswith("cuda"):
-            print(f"PyTorch GPU: {torch.cuda.get_device_name(torch_device)}")
-
-        if args.image is not None:
-            items = ocr.recognize(args.image)
-            print(f"OCR smoke detections: {len(items)}")
+    check_inference_runtime(device=args.device, image=args.image)
 
     if args.full_analysis:
         if args.image is None:
