@@ -41,22 +41,19 @@ class OfflineImageSanitizer:
     by this object.
     """
 
-    def __init__(self) -> None:
-        self._ocr = PaddleOCRAdapter()
+    def __init__(self, *, device: str | None = None) -> None:
+        self._ocr = PaddleOCRAdapter(device=device)
+        try:
+            self._semantic_recognizer = GLiNERPIIRecognizer(device=device)
+            self._face_detector = YuNetFaceDetector(YUNET_MODEL_PATH)
+            self._signature_detector = YOLOSSignatureDetector(device=device)
+        except Exception:
+            self._ocr.close()
+            raise
 
-        self._semantic_recognizer = (
-            GLiNERPIIRecognizer()
-        )
-
-        self._face_detector = (
-            YuNetFaceDetector(
-                YUNET_MODEL_PATH
-            )
-        )
-
-        self._signature_detector = (
-            YOLOSSignatureDetector()
-        )
+    @property
+    def ocr_device(self) -> str:
+        return self._ocr.device
 
     @property
     def semantic_recognizer(

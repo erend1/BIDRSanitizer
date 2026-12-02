@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from collections.abc import Sequence
 from pathlib import Path
 
 from bidr_sanitizer.config import get_models_dir
+from bidr_sanitizer.inference_device import INFERENCE_DEVICE_ENV_VAR
 from bidr_sanitizer.model_check import (
     check_local_models,
 )
@@ -76,6 +78,17 @@ def build_parser() -> argparse.ArgumentParser:
             "Check required files and sizes without computing "
             "SHA-256 hashes."
         ),
+    )
+
+    doctor_parser = subparsers.add_parser(
+        "doctor", help="Check offline model and inference readiness.",
+    )
+    doctor_parser.add_argument(
+        "--device",
+        help=f"Select auto, cpu, or gpu:N. Defaults to {INFERENCE_DEVICE_ENV_VAR} or auto.",
+    )
+    doctor_parser.add_argument(
+        "--smoke", action="store_true", help="Run a synthetic image through sanitization.",
     )
 
     return parser
@@ -186,16 +199,46 @@ def _run_install(
     return 0
 
 
+def _run_doctor(*, device: str | None, smoke: bool) -> int:
+    if _run_check(_selected_models_dir(None), quick=True):
+        print("Use bidr-models install to set up the required models.", file=sys.stderr)
+        return 1
+
+    from bidr_sanitizer.runtime_check import check_inference_runtime, check_synthetic_export
+
+    requested = device if device is not None else os.environ.get(INFERENCE_DEVICE_ENV_VAR, "auto")
+    print(f"Requested inference device: {requested}")
+    try:
+        if smoke:
+            if not check_synthetic_export(device=requested):
+                print("Synthetic export did not verify or fully cover the known pixels.", file=sys.stderr)
+                return 1
+            print("Synthetic export verified and covered all known pixels.")
+        else:
+            check_inference_runtime(device=requested)
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        print(
+            f"Runtime check failed ({type(exc).__name__}). Check that PaddleOCR and "
+            "PyTorch can use the requested device. Use --device cpu to check CPU separately.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print("SETUP CHECK PASSED")
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    models_dir = _selected_models_dir(
-        args.models_dir
-    )
 
     try:
+        if args.command == "doctor":
+            return _run_doctor(device=args.device, smoke=args.smoke)
+
+        models_dir = _selected_models_dir(args.models_dir)
         if args.command == "check":
             return _run_check(
                 models_dir,
