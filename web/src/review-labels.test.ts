@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { exportStatusPresentation } from "./review-labels";
+import { detectionTypes } from "./api-types";
+import { detectionLabels, exportStatusPresentation } from "./review-labels";
+
+it("includes student identifiers in the review labels", () => {
+  expect(detectionTypes).toContain("student_id");
+  expect(detectionLabels.student_id).toBe("Student identifier");
+});
 
 describe("export status presentation", () => {
   it("keeps a human override distinct from an ordinary pass", () => {

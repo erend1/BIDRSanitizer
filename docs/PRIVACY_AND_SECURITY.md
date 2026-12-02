@@ -51,6 +51,7 @@ detection pass.
 The current system detects:
 
 - Turkish Republic identification numbers;
+- student identifiers with Turkish labels;
 - Turkish telephone numbers;
 - e-mail addresses;
 - person names;
