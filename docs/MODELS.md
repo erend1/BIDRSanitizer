@@ -419,9 +419,10 @@ long-lived sanitizer service.
 
 `BIDR_INFERENCE_DEVICE` selects `auto`, `cpu`, or an explicit GPU such as
 `gpu:0`. On Windows, PaddleOCR uses one long-lived worker process to isolate
-the Paddle and PyTorch native runtimes on CPU and GPU installations. The
-worker returns OCR results in memory. Logs and audit records omit document
-text.
+the Paddle and PyTorch native runtimes on CPU and GPU installations. On Linux,
+`BIDR_PADDLE_PYTHON` can select a separate installed Python environment for
+that worker. The worker returns OCR results in memory. Logs and audit records
+omit document text.
 
 Do not reload heavy models for every file in batch processing or every
 UI interaction.

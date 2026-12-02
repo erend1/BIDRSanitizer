@@ -20,6 +20,7 @@ from bidr_sanitizer.model_check import (
 from bidr_sanitizer.inference_device import (
     resolve_paddle_device,
 )
+from bidr_sanitizer.ocr.linux_worker import configured_worker_python, launch_worker
 from bidr_sanitizer.ocr.models import OCRTextItem
 
 
@@ -45,19 +46,18 @@ def _install_offline_modelscope_stub() -> None:
     sys.modules["modelscope"] = module
 
 
-def _build_paddle_ocr(device: str | None):
-    """Initialize Paddle only inside the process that owns its native DLLs."""
+def _build_paddle_ocr(device: str | None, *, isolated: bool = False):
+    """Initialize Paddle in the process chosen for its native runtime."""
 
     os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
     configure_paddle_environment()
 
     import paddle
 
-    if _requires_windows_process_isolation():
+    if isolated:
         # PaddleX imports ModelScope even when every model path is local and
-        # remote source checks are disabled. ModelScope imports PyTorch, whose
-        # native DLLs conflict with Paddle's on Windows. The stub keeps
-        # the worker offline and prevents that unused import path.
+        # remote source checks are disabled. The stub keeps PyTorch out of
+        # the worker and disables this unused model download path.
         _install_offline_modelscope_stub()
 
     from paddleocr import PaddleOCR
@@ -89,7 +89,7 @@ def _paddle_worker(connection, device: str | None) -> None:
     """Own one Paddle runtime and exchange only in-memory OCR results."""
 
     try:
-        ocr, resolved_device = _build_paddle_ocr(device)
+        ocr, resolved_device = _build_paddle_ocr(device, isolated=True)
         connection.send(("ready", resolved_device))
 
         while True:
@@ -208,6 +208,7 @@ class PaddleOCRAdapter:
         self._worker = None
         self._connection = None
         self._closed = False
+        worker_python = configured_worker_python()
 
         require_local_model(
             "paddle-ocr-detection",
@@ -225,22 +226,30 @@ class PaddleOCRAdapter:
             verify_hashes=False,
         )
         
-        if _requires_windows_process_isolation():
-            self._start_worker(device)
+        if worker_python is not None or _requires_windows_process_isolation():
+            self._start_worker(device, python=worker_python)
         else:
             self._ocr, self._device = _build_paddle_ocr(device)
 
-    def _start_worker(self, device: str | None) -> None:
-        context = multiprocessing.get_context("spawn")
-        parent_connection, child_connection = context.Pipe()
-        worker = context.Process(
-            target=_paddle_worker,
-            args=(child_connection, device),
-            name="bidr-paddle-ocr",
-            daemon=True,
-        )
-        worker.start()
-        child_connection.close()
+    def _start_worker(self, device: str | None, *, python: Path | None) -> None:
+        if python is not None:
+            parent_connection, worker = launch_worker(python, device)
+        else:
+            context = multiprocessing.get_context("spawn")
+            parent_connection, child_connection = context.Pipe()
+            worker = context.Process(
+                target=_paddle_worker,
+                args=(child_connection, device),
+                name="bidr-paddle-ocr",
+                daemon=True,
+            )
+            try:
+                worker.start()
+            except BaseException:
+                parent_connection.close()
+                raise
+            finally:
+                child_connection.close()
 
         self._connection = parent_connection
         self._worker = worker
@@ -253,7 +262,10 @@ class PaddleOCRAdapter:
             status, payload = parent_connection.recv()
         except EOFError as error:
             self.close()
-            raise RuntimeError("PaddleOCR worker stopped during startup.") from error
+            message = "PaddleOCR worker stopped during startup."
+            if python is not None:
+                message += " Check the BIDR installation in BIDR_PADDLE_PYTHON."
+            raise RuntimeError(message) from error
 
         if status != "ready":
             self.close()
@@ -281,7 +293,7 @@ class PaddleOCRAdapter:
             raise RuntimeError("PaddleOCR adapter is closed.")
 
         if self._connection is not None:
-            self._connection.send(("recognize", str(image_path)))
+            self._connection.send(("recognize", str(image_path.resolve())))
             if not self._connection.poll(_WORKER_RESULT_TIMEOUT_SECONDS):
                 self.close()
                 raise RuntimeError("PaddleOCR worker timed out during recognition.")

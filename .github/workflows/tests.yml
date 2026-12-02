@@ -73,6 +73,19 @@ jobs:
             exit 1
           }
 
+  linux-worker:
+    name: Ubuntu / Linux OCR worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install -e . pytest==9.1.1
+      - name: Test Linux process isolation
+        run: python -m pytest -q tests/test_linux_ocr_worker.py tests/test_ocr_adapter.py
+
   web:
     name: Ubuntu / Node.js 24
     runs-on: ubuntu-latest

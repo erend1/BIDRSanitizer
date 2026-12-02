@@ -211,7 +211,8 @@ CPU packages used by CI and non-NVIDIA systems.
 
 A hardware check on Ubuntu 24.04 WSL2 (`x86_64`, Python 3.12.3) confirmed that
 the GeForce MX450 was visible and could allocate, write, and read GPU memory
-through the CUDA driver. The host used NVIDIA driver `596.36`.
+through the CUDA driver. PyTorch `2.13.0+cu126` also completed a CUDA tensor
+calculation in an isolated environment. The host used NVIDIA driver `596.36`.
 
 The pinned Linux framework wheels have conflicting cuDNN dependencies:
 
@@ -232,17 +233,42 @@ and [CUDA 13.0](https://download.pytorch.org/whl/cu130/torch/) wheel indexes, an
 the NVIDIA [cuDNN for CUDA 12](https://pypi.org/project/nvidia-cudnn-cu12/9.5.1.17/)
 and [cuDNN for CUDA 13](https://pypi.org/project/nvidia-cudnn-cu13/9.20.0.48/) packages.
 
-The next integration step is to give the Paddle OCR worker its own Python
-environment and verify the combined pipeline against both runtimes. The release
-check on a configured Linux environment is:
+#### Separate PaddleOCR and PyTorch Environments
+
+The following setup targets Ubuntu `x86_64` with Python 3.12, virtual
+environment support, and a CUDA-capable NVIDIA driver. Install the same BIDR
+checkout in both environments. Select only the coordinated extras in the
+PyTorch environment so each runtime gets its own CUDA dependencies.
 
 ```bash
-bidr-models doctor --device gpu:0 --smoke
+python3.12 -m venv .venv-linux-torch
+python3.12 -m venv .venv-linux-paddle
+
+.venv-linux-torch/bin/python -m pip install \
+  'torch==2.13.0+cu126' 'torchvision==0.28.0+cu126' \
+  --index-url https://download.pytorch.org/whl/cu126
+.venv-linux-torch/bin/python -m pip install -e '.[ner,vision,pdf,model-install,web-api]'
+
+.venv-linux-paddle/bin/python -m pip install -e . 'paddleocr==3.5.0' \
+  'paddlepaddle-gpu @ https://paddle-whl.cdn.bcebos.com/stable/cu126/paddlepaddle-gpu/paddlepaddle_gpu-3.2.2-cp312-cp312-linux_x86_64.whl'
+
+.venv-linux-torch/bin/python -m pip check
+.venv-linux-paddle/bin/python -m pip check
+
+export BIDR_PADDLE_PYTHON="$PWD/.venv-linux-paddle/bin/python"
+.venv-linux-torch/bin/bidr-models doctor --device gpu:0 --smoke
 ```
 
-It must report a GPU for both frameworks and confirm that the synthetic export
-covers the known pixels. WSL2 driver validation and native Linux inference
-validation are separate milestones.
+Install models explicitly with `.venv-linux-torch/bin/bidr-models install` if
+the configured model directory is empty. Set `BIDR_MODELS_DIR` to an absolute
+path when the two environments should use an existing model installation.
+Keep `BIDR_PADDLE_PYTHON` set when running the app so the Paddle worker uses the
+selected environment. Leave CUDA library overrides pointing to system driver
+paths, and keep each environment's bundled runtime libraries private to it.
+
+The combined configuration requires a hardware smoke test before deployment.
+The doctor must report a GPU for both frameworks and confirm that the synthetic
+export covers the known pixels.
 
 ---
 
